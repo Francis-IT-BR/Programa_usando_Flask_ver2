@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Saídas do Console — Finanças e Investimentos (SP, MG, RJ)</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      margin: 2rem;
+      background: #f8fafc;
+      color: #0f172a;
+    }
+    h1 {
+      font-size: 1.4rem;
+      margin-bottom: 1rem;
+    }
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.6rem;
+      margin-bottom: 1.25rem;
+    }
+    button {
+      padding: 0.55rem 1rem;
+      font-size: 0.95rem;
+      font-weight: 600;
+      border: 1px solid #1e3a5f;
+      border-radius: 6px;
+      background: #ffffff;
+      color: #1e3a5f;
+      cursor: pointer;
+    }
+    button.active {
+      background: #1e3a5f;
+      color: #ffffff;
+    }
+    .panel {
+      display: none;
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 1rem 1.25rem;
+      border-radius: 8px;
+      overflow-x: auto;
+    }
+    .panel.active {
+      display: block;
+    }
+    pre {
+      margin: 0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.88rem;
+      line-height: 1.45;
+      white-space: pre;
+    }
+  </style>
+</head>
+<body>
+  <h1>Resultados de Impressão (SP, MG e RJ)</h1>
+
+  <div class="btn-group" role="tablist">
+    <button type="button" class="active" data-target="painel">1. Painel Anual</button>
+    <button type="button" data-target="categorias">2. Categorias e Totais (Pivot)</button>
+    <button type="button" data-target="estados">3. Resumo por Estado</button>
+  </div>
+
+  <section id="painel" class="panel active">
+    <pre>{{ datasets["painel"] }}</pre>
+  </section>
+
+  <section id="categorias" class="panel">
+    <pre>{{ datasets["categorias"] }}</pre>
+  </section>
+
+  <section id="estados" class="panel">
+    <pre>{{ datasets["estados"] }}</pre>
+  </section>
+
+  <script>
+    const buttons = document.querySelectorAll(".btn-group button");
+    const panels = document.querySelectorAll(".panel");
+
+    buttons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const targetId = btn.dataset.target;
+
+        buttons.forEach((b) => b.classList.remove("active"));
+        panels.forEach((p) => p.classList.remove("active"));
+
+        btn.classList.add("active");
+        document.getElementById(targetId).classList.add("active");
+      });
+    });
+  </script>
+</body>
+</html>

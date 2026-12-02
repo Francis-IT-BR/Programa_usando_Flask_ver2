@@ -1,0 +1,39 @@
+# Ambientes virtuais
+.venv/
+venv/
+env/
+ENV/
+
+# Byte-code e cache do Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Variaveis de ambiente e dados locais sensiveis
+.env
+.env.*
+!.env.example
+instance/
+*.db
+*.sqlite
+*.sqlite3
+
+# Testes, cobertura e analise estatica
+.pytest_cache/
+.coverage
+coverage.xml
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# Build e distribuicao
+build/
+dist/
+*.egg-info/
+*.egg
+*.whl
+
+# Arquivos de sistema operacional
+.DS_Store
+Thumbs.db
+desktop.ini

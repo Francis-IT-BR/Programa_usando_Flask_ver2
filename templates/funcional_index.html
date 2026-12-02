@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Finanças, Gastos e Investimentos — SP, MG e RJ</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --card-bg: rgba(255, 255, 255, 0.90);
+      --text: #0f2942;
+      --muted: #3b5b78;
+      --accent: #1d4ed8;
+      --accent-soft: #dbeafe;
+      --border: rgba(125, 175, 219, 0.55);
+    }
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 2rem;
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      color: var(--text);
+      background: linear-gradient(125deg, #e0f2fe, #bae6fd, #dbeafe, #eff6ff, #cbe7fd);
+      background-size: 320% 320%;
+      animation: azulSuaveMovimento 18s ease infinite;
+    }
+
+    @keyframes azulSuaveMovimento {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      body { animation: none; background: #e0f2fe; }
+    }
+
+    .container { max-width: 1280px; margin: 0 auto; }
+
+    .header-box, .card {
+      background: var(--card-bg);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1.15rem 1.35rem;
+      box-shadow: 0 8px 24px rgba(15, 41, 66, 0.06);
+      margin-bottom: 1.25rem;
+    }
+
+    .header-top {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .meta { font-size: 0.88rem; color: var(--muted); margin-top: 0.3rem; }
+    .controls { display: flex; flex-wrap: wrap; gap: 0.45rem; align-items: center; }
+
+    .btn, button {
+      padding: 0.48rem 0.88rem;
+      border-radius: 8px;
+      border: 1px solid var(--accent);
+      background: #ffffff;
+      color: var(--text);
+      font-weight: 600;
+      font-size: 0.88rem;
+      text-decoration: none;
+      cursor: pointer;
+    }
+
+    .btn.active, button.active { background: var(--accent); color: #ffffff; }
+
+    .grid-graficos {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+      gap: 1.25rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .card h2 {
+      margin: 0 0 0.75rem 0;
+      font-size: 1.02rem;
+      color: var(--text);
+      border-left: 4px solid #0284c7;
+      padding-left: 0.6rem;
+    }
+
+    .canvas-wrap {
+      position: relative;
+      height: 330px;
+      width: 100%;
+    }
+
+    .canvas-wrap canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+      margin-bottom: 0.8rem;
+    }
+
+    .search-box {
+      min-width: 240px;
+      padding: 0.46rem 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #ffffff;
+      font-size: 0.9rem;
+    }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td {
+      padding: 0.55rem 0.72rem;
+      border-bottom: 1px solid rgba(125, 175, 219, 0.35);
+      text-align: right;
+      white-space: nowrap;
+    }
+    th:first-child, td:first-child,
+    th:nth-child(2), td:nth-child(2),
+    th:nth-child(3), td:nth-child(3) { text-align: left; }
+    th { background: var(--accent-soft); font-weight: 700; }
+    tr.hidden-row { display: none; }
+
+    .table-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 0.75rem;
+      gap: 0.75rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="header-box">
+      <div class="header-top">
+        <div>
+          <h1 style="margin:0; font-size:1.38rem;">Gastos e Investimentos Estaduais — SP, MG e RJ</h1>
+          <div class="meta">
+            Período: <strong>{{ periodo_label }}</strong> · Estado: <strong>{{ uf_filtro }}</strong> · Ano: <strong>{{ ano_filtro }}</strong> · Atualizado: <strong>{{ updated_at or "Aguardando..." }}</strong>
+          </div>
+        </div>
+
+        <div class="controls">
+          <a class="btn {{ 'active' if uf_filtro == 'ALL' else '' }}" href="{{ url_for('index', uf='ALL', ano=ano_filtro) }}">Todas UFs</a>
+          <a class="btn {{ 'active' if uf_filtro == 'SP' else '' }}" href="{{ url_for('index', uf='SP', ano=ano_filtro) }}">SP</a>
+          <a class="btn {{ 'active' if uf_filtro == 'MG' else '' }}" href="{{ url_for('index', uf='MG', ano=ano_filtro) }}">MG</a>
+          <a class="btn {{ 'active' if uf_filtro == 'RJ' else '' }}" href="{{ url_for('index', uf='RJ', ano=ano_filtro) }}">RJ</a>
+
+          <a class="btn {{ 'active' if ano_filtro == 'ALL' else '' }}" href="{{ url_for('index', uf=uf_filtro, ano='ALL') }}">Todos os Anos</a>
+          {% for a in anos_disponiveis %}
+            <a class="btn {{ 'active' if ano_filtro|string == a|string else '' }}" href="{{ url_for('index', uf=uf_filtro, ano=a) }}">{{ a }}</a>
+          {% endfor %}
+
+          <form method="post" action="{{ url_for('refresh') }}" style="margin:0;">
+            <input type="hidden" name="uf" value="{{ uf_filtro }}" />
+            <input type="hidden" name="ano" value="{{ ano_filtro }}" />
+            <button type="submit">Atualizar da API</button>
+          </form>
+        </div>
+      </div>
+    </header>
+
+    <!-- Planilha Web: Gastos e Investimentos por Categoria e Ano (R$ bi) -->
+    <section class="card">
+      <div class="toolbar">
+        <strong>Gastos e Investimentos por Categoria e Ano (R$ bi)</strong>
+        <input type="search" class="search-box" data-table="tbl-gastos-invest-ano" placeholder="Filtrar UF, ano ou categoria..." />
+      </div>
+      <div class="table-wrap">
+        <table id="tbl-gastos-invest-ano" data-page-size="10">
+          <thead>
+            <tr>
+              <th>UF</th>
+              <th>Ano</th>
+              <th>Categoria</th>
+              <th>Gastos (R$ bi)</th>
+              <th>Investimentos (R$ bi)</th>
+              <th>Total Categoria (R$ bi)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in detalhe_rows %}
+              <tr class="data-row">
+                <td>{{ r.uf }}</td>
+                <td>{{ r.ano }}</td>
+                <td>{{ r.categoria }}</td>
+                <td>{{ "{:,.2f}".format(r.gastos_bi or 0) }}</td>
+                <td>{{ "{:,.2f}".format(r.investimentos_bi or 0) }}</td>
+                <td><strong>{{ "{:,.2f}".format(r.total_categoria_bi or 0) }}</strong></td>
+              </tr>
+            {% else %}
+              <tr><td colspan="6" style="text-align:center;">Sem registros de gastos e investimentos por categoria e ano.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="table-footer">
+        <span class="meta" id="status-tbl-gastos-invest-ano"></span>
+        <button type="button" class="btn-ver-mais" data-table="tbl-gastos-invest-ano">Ver mais</button>
+      </div>
+    </section>
+
+    <!-- Gráficos separados, coloridos e decorados — sem nomes de tipos de gráficos -->
+    <section class="grid-graficos">
+      <article class="card">
+        <h2>Gastos por Categoria — Participação (R$ bi)</h2>
+        <div class="canvas-wrap"><canvas id="gastosCatPizza"></canvas></div>
+      </article>
+
+      <article class="card">
+        <h2>Gastos por Categoria — Volume (R$ bi)</h2>
+        <div class="canvas-wrap"><canvas id="gastosCatBarras"></canvas></div>
+      </article>
+
+      <article class="card">
+        <h2>Investimentos por Categoria — Participação (R$ bi)</h2>
+        <div class="canvas-wrap"><canvas id="investCatPizza"></canvas></div>
+      </article>
+
+      <article class="card">
+        <h2>Investimentos por Categoria — Volume (R$ bi)</h2>
+        <div class="canvas-wrap"><canvas id="investCatBarras"></canvas></div>
+      </article>
+
+      <article class="card">
+        <h2>Evolução Anual de Gastos e Investimentos (R$ bi)</h2>
+        <div class="canvas-wrap"><canvas id="evolucaoAnual"></canvas></div>
+      </article>
+
+      <article class="card">
+        <h2>Investimentos e RCL por Estado e Ano (R$ bi)</h2>
+        <div class="canvas-wrap"><canvas id="indicadoresPainel"></canvas></div>
+      </article>
+    </section>
+
+    <!-- Totais por Categoria e Estado -->
+    <section class="card">
+      <div class="toolbar">
+        <strong>Totais por Categoria e Estado (R$ bi)</strong>
+        <input type="search" class="search-box" data-table="tbl-pivot" placeholder="Buscar categoria..." />
+      </div>
+      <div class="table-wrap">
+        <table id="tbl-pivot" data-page-size="10">
+          <thead>
+            <tr>
+              <th>Categoria</th>
+              {% for uf in ordem_uf %}
+                <th>{{ uf }} (R$ bi)</th>
+              {% endfor %}
+              <th>TOTAL_EIXO (R$ bi)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in pivot_rows %}
+              <tr class="data-row">
+                <td>{{ r.categoria }}</td>
+                {% for uf in ordem_uf %}
+                  <td>{{ "{:,.2f}".format(r[uf] or 0) }}</td>
+                {% endfor %}
+                <td><strong>{{ "{:,.2f}".format(r.TOTAL_EIXO or 0) }}</strong></td>
+              </tr>
+            {% else %}
+              <tr><td colspan="{{ ordem_uf|length + 2 }}" style="text-align:center;">Sem dados consolidados por categoria.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="table-footer">
+        <span class="meta" id="status-tbl-pivot"></span>
+        <button type="button" class="btn-ver-mais" data-table="tbl-pivot">Ver mais</button>
+      </div>
+    </section>
+
+    <!-- Painel Anual Fiscal e Macro -->
+    <section class="card">
+      <div class="toolbar">
+        <strong>Painel Anual Fiscal e Macroeconômico</strong>
+        <input type="search" class="search-box" data-table="tbl-painel" placeholder="Buscar UF ou ano..." />
+      </div>
+      <div class="table-wrap">
+        <table id="tbl-painel" data-page-size="10">
+          <thead>
+            <tr>
+              {% for col in painel_cols %}
+                <th>{{ col }}</th>
+              {% endfor %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in painel_rows %}
+              <tr class="data-row">
+                {% for col in painel_cols %}
+                  {% set val = row[col] %}
+                  {% if col in ("uf", "ano") %}
+                    <td>{{ val }}</td>
+                  {% elif val is none %}
+                    <td>N/D</td>
+                  {% else %}
+                    <td>{{ "{:,.2f}".format(val) }}</td>
+                  {% endif %}
+                {% endfor %}
+              </tr>
+            {% else %}
+              <tr><td colspan="{{ painel_cols|length or 1 }}" style="text-align:center;">Sem dados no painel anual.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="table-footer">
+        <span class="meta" id="status-tbl-painel"></span>
+        <button type="button" class="btn-ver-mais" data-table="tbl-painel">Ver mais</button>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const DADOS_INICIAIS = {{ graficos | tojson }};
+    const CORES = [
+      "#2563eb", "#0ea5e9", "#10b981", "#f59e0b",
+      "#ec4899", "#8b5cf6", "#14b8a6", "#f97316"
+    ];
+
+    const LEGENDA_PADRAO = {
+      position: "bottom",
+      labels: {
+        boxWidth: 16,
+        boxHeight: 14,
+        padding: 14,
+        color: "#0f2942",
+        font: { size: 12, weight: "600" }
+      }
+    };
+
+    function desenharFallbackCanvas(canvasId, tipo, labels, seriesA, seriesB) {
+      const canvas = document.getElementById(canvasId);
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      const w = canvas.parentElement.clientWidth || 420;
+      const h = canvas.parentElement.clientHeight || 330;
+      canvas.width = w;
+      canvas.height = h;
+      ctx.clearRect(0, 0, w, h);
+
+      const vals = (seriesA || []).map((v) => Number(v) || 0);
+      const total = vals.reduce((acc, n) => acc + n, 0);
+
+      if (!vals.length || total <= 0) {
+        ctx.fillStyle = "#3b5b78";
+        ctx.font = "13px sans-serif";
+        ctx.fillText("Sem valores positivos para exibir neste filtro.", 16, h / 2);
+        return;
+      }
+
+      if (tipo === "pie") {
+        const legendHeight = 76;
+        const areaPlotH = Math.max(120, h - legendHeight);
+        const cx = w / 2;
+        const cy = areaPlotH / 2;
+        const raio = Math.max(36, Math.min(w * 0.28, areaPlotH * 0.42));
+        let anguloAtual = -Math.PI / 2;
+
+        vals.forEach((v, i) => {
+          const fatia = (v / total) * Math.PI * 2;
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.arc(cx, cy, raio, anguloAtual, anguloAtual + fatia);
+          ctx.closePath();
+          ctx.fillStyle = CORES[i % CORES.length];
+          ctx.fill();
+          anguloAtual += fatia;
+        });
+
+        // Legenda dimensionada na base em duas colunas
+        const colsLeg = 2;
+        const colW = (w - 24) / colsLeg;
+        vals.slice(0, 6).forEach((v, i) => {
+          const cIdx = i % colsLeg;
+          const rIdx = Math.floor(i / colsLeg);
+          const lx = 12 + cIdx * colW;
+          const ly = areaPlotH + 16 + rIdx * 18;
+          ctx.fillStyle = CORES[i % CORES.length];
+          ctx.fillRect(lx, ly - 10, 12, 12);
+          ctx.fillStyle = "#0f2942";
+          ctx.font = "12px sans-serif";
+          const nome = String((labels && labels[i]) || "").slice(0, 22);
+          ctx.fillText(`${nome} (${v.toFixed(1)})`, lx + 18, ly);
+        });
+        return;
+      }
+
+      const padLeft = 46;
+      const padBottom = 46;
+      const padTop = 20;
+      const areaH = h - padTop - padBottom;
+      const areaW = w - padLeft - 16;
+      const valsB = seriesB ? seriesB.map((v) => Number(v) || 0) : null;
+      const maxVal = Math.max(...vals, ...(valsB || [0]), 1);
+      const n = vals.length;
+      const grupoW = areaW / n;
+
+      ctx.strokeStyle = "#94b8d6";
+      ctx.beginPath();
+      ctx.moveTo(padLeft, padTop);
+      ctx.lineTo(padLeft, h - padBottom);
+      ctx.lineTo(w - 12, h - padBottom);
+      ctx.stroke();
+
+      vals.forEach((v, i) => {
+        const x0 = padLeft + i * grupoW + grupoW * 0.16;
+        const barW = valsB ? grupoW * 0.32 : grupoW * 0.64;
+        const barH = (v / maxVal) * areaH;
+        const y0 = h - padBottom - barH;
+
+        ctx.fillStyle = valsB ? "#2563eb" : CORES[i % CORES.length];
+        ctx.fillRect(x0, y0, barW, barH);
+
+        if (valsB) {
+          const v2 = valsB[i] || 0;
+          const barH2 = (v2 / maxVal) * areaH;
+          ctx.fillStyle = "#10b981";
+          ctx.fillRect(x0 + barW + 4, h - padBottom - barH2, barW, barH2);
+        }
+
+        ctx.fillStyle = "#0f2942";
+        ctx.font = "11px sans-serif";
+        const rot = String((labels && labels[i]) || "").slice(0, 11);
+        ctx.fillText(rot, x0, h - padBottom + 16);
+      });
+    }
+
+    function criarGraficoChartJs(canvasId, config) {
+      const el = document.getElementById(canvasId);
+      if (!el || typeof Chart === "undefined") return false;
+      const anterior = Chart.getChart(el);
+      if (anterior) anterior.destroy();
+      new Chart(el, config);
+      return true;
+    }
+
+    function renderizarTodosGraficos(graficos) {
+      const g1 = graficos.gastos_categoria_distribuicao;
+      if (!criarGraficoChartJs("gastosCatPizza", {
+        type: "pie",
+        data: {
+          labels: g1.labels,
+          datasets: [{ data: g1.values, backgroundColor: CORES, borderColor: "#ffffff", borderWidth: 2 }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: LEGENDA_PADRAO } }
+      })) {
+        desenharFallbackCanvas("gastosCatPizza", "pie", g1.labels, g1.values);
+      }
+
+      const g2 = graficos.gastos_categoria_comparativo;
+      if (!criarGraficoChartJs("gastosCatBarras", {
+        type: "bar",
+        data: {
+          labels: g2.labels,
+          datasets: [{ label: "Gastos (R$ bi)", data: g2.values, backgroundColor: CORES, borderRadius: 6 }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+      })) {
+        desenharFallbackCanvas("gastosCatBarras", "bar", g2.labels, g2.values);
+      }
+
+      const g3 = graficos.investimentos_categoria_distribuicao;
+      if (!criarGraficoChartJs("investCatPizza", {
+        type: "pie",
+        data: {
+          labels: g3.labels,
+          datasets: [{ data: g3.values, backgroundColor: CORES, borderColor: "#ffffff", borderWidth: 2 }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: LEGENDA_PADRAO } }
+      })) {
+        desenharFallbackCanvas("investCatPizza", "pie", g3.labels, g3.values);
+      }
+
+      const g4 = graficos.investimentos_categoria_comparativo;
+      if (!criarGraficoChartJs("investCatBarras", {
+        type: "bar",
+        data: {
+          labels: g4.labels,
+          datasets: [{ label: "Investimentos (R$ bi)", data: g4.values, backgroundColor: CORES, borderRadius: 6 }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+      })) {
+        desenharFallbackCanvas("investCatBarras", "bar", g4.labels, g4.values);
+      }
+
+      const g5 = graficos.evolucao_anual_gastos_investimentos;
+      if (!criarGraficoChartJs("evolucaoAnual", {
+        type: "bar",
+        data: {
+          labels: g5.labels,
+          datasets: [
+            { label: "Gastos (R$ bi)", data: g5.gastos, backgroundColor: "#2563eb", borderRadius: 6 },
+            { label: "Investimentos (R$ bi)", data: g5.investimentos, backgroundColor: "#10b981", borderRadius: 6 }
+          ]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: LEGENDA_PADRAO }, scales: { y: { beginAtZero: true } } }
+      })) {
+        desenharFallbackCanvas("evolucaoAnual", "bar", g5.labels, g5.gastos, g5.investimentos);
+      }
+
+      const g6 = graficos.indicadores_fiscais_uf_ano;
+      if (!criarGraficoChartJs("indicadoresPainel", {
+        type: "bar",
+        data: {
+          labels: g6.labels,
+          datasets: [
+            { label: "Investimentos (R$ bi)", data: g6.investimentos, backgroundColor: "#0ea5e9", borderRadius: 6 },
+            { label: "RCL (R$ bi)", data: g6.rcl, backgroundColor: "#6366f1", borderRadius: 6 }
+          ]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: LEGENDA_PADRAO }, scales: { y: { beginAtZero: true } } }
+      })) {
+        desenharFallbackCanvas("indicadoresPainel", "bar", g6.labels, g6.investimentos, g6.rcl);
+      }
+    }
+
+    const estadoTabelas = new Map();
+
+    function atualizarTabela(tableId) {
+      const table = document.getElementById(tableId);
+      if (!table) return;
+      const pageSize = parseInt(table.dataset.pageSize || "10", 10);
+      const state = estadoTabelas.get(tableId) || { query: "", limit: pageSize };
+      const rows = Array.from(table.querySelectorAll("tbody tr.data-row"));
+      const termo = state.query.trim().toLowerCase();
+
+      const matching = rows.filter((tr) => tr.textContent.toLowerCase().includes(termo));
+      rows.forEach((tr) => tr.classList.add("hidden-row"));
+      matching.slice(0, state.limit).forEach((tr) => tr.classList.remove("hidden-row"));
+
+      const statusEl = document.getElementById("status-" + tableId);
+      const btnMore = document.querySelector(`.btn-ver-mais[data-table="${tableId}"]`);
+      const visiveis = Math.min(state.limit, matching.length);
+
+      if (statusEl) {
+        statusEl.textContent = `Exibindo ${visiveis} de ${matching.length} linha(s) (total: ${rows.length}).`;
+      }
+      if (btnMore) {
+        if (matching.length <= pageSize) {
+          btnMore.style.display = "none";
+        } else {
+          btnMore.style.display = "inline-block";
+          btnMore.textContent = state.limit < matching.length ? "Ver mais" : "Mostrar menos";
+        }
+      }
+      estadoTabelas.set(tableId, state);
+    }
+
+    document.addEventListener("DOMContentLoaded", async () => {
+      renderizarTodosGraficos(DADOS_INICIAIS);
+      ["tbl-gastos-invest-ano", "tbl-pivot", "tbl-painel"].forEach(atualizarTabela);
+
+      try {
+        const params = new URLSearchParams({
+          uf: "{{ uf_filtro }}",
+          ano: "{{ ano_filtro }}"
+        });
+        const resp = await fetch(`/api/dados?${params.toString()}`);
+        if (resp.ok) {
+          const data = await resp.json();
+          if (data && data.graficos) {
+            renderizarTodosGraficos(data.graficos);
+          }
+        }
+      } catch (_) {}
+    });
+
+    document.querySelectorAll(".search-box").forEach((input) => {
+      input.addEventListener("input", () => {
+        const tableId = input.dataset.table;
+        const pageSize = parseInt(document.getElementById(tableId).dataset.pageSize || "10", 10);
+        estadoTabelas.set(tableId, { query: input.value, limit: pageSize });
+        atualizarTabela(tableId);
+      });
+    });
+
+    document.querySelectorAll(".btn-ver-mais").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const tableId = btn.dataset.table;
+        const pageSize = parseInt(document.getElementById(tableId).dataset.pageSize || "10", 10);
+        const rows = Array.from(document.getElementById(tableId).querySelectorAll("tbody tr.data-row"));
+        const state = estadoTabelas.get(tableId) || { query: "", limit: pageSize };
+        const matchingCount = rows.filter((tr) =>
+          tr.textContent.toLowerCase().includes(state.query.trim().toLowerCase())
+        ).length;
+        state.limit = state.limit < matchingCount ? Math.min(state.limit + pageSize, matchingCount) : pageSize;
+        estadoTabelas.set(tableId, state);
+        atualizarTabela(tableId);
+      });
+    });
+  </script>
+</body>
+</html>
